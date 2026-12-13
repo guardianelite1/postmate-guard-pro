@@ -29,6 +29,7 @@ const navigation = [
   { label: "Home", href: "#home" },
   { label: "About", href: "#about" },
   { label: "Services", href: "#services" },
+  { label: "HOA Program", href: "#hoa-integrity" },
   { label: "Industries", href: "#industries" },
   { label: "Our Approach", href: "#approach" },
   { label: "Contact", href: "#contact" },
@@ -54,6 +55,12 @@ const services = [
     icon: UsersRound,
     title: "HOA & Board Advisory",
     description: "Provide independent security guidance for community boards, residential associations, and property managers.",
+  },
+  {
+    icon: Building2,
+    title: "HOA Integrity & Risk Oversight Program",
+    description: "Protecting association assets. Strengthening accountability. Building homeowner trust.",
+    href: "#hoa-integrity",
   },
 ];
 
@@ -293,13 +300,31 @@ const Index = () => {
               </p>
             </div>
             <div className="mt-12 grid gap-px overflow-hidden border border-border bg-border md:grid-cols-2">
-              {services.map(({ icon: Icon, title, description }) => (
-                <article key={title} className="bg-card p-7 md:p-10">
+              {services.map(({ icon: Icon, title, description, ...service }) => (
+                <article key={title} className={`bg-card p-7 md:p-10 ${"href" in service ? "md:col-span-2" : ""}`}>
                   <Icon className="h-8 w-8 text-accent-gold" strokeWidth={1.5} />
                   <h3 className="mt-6 font-display text-2xl text-primary">{title}</h3>
                   <p className="mt-3 leading-relaxed text-muted-foreground">{description}</p>
+                  {"href" in service && (
+                    <Button asChild variant="link" className="mt-4 h-auto p-0 text-primary">
+                      <a href={service.href}>Program details <ArrowRight className="ml-2 h-4 w-4" /></a>
+                    </Button>
+                  )}
                 </article>
               ))}
+            </div>
+            <div id="hoa-integrity" className="mt-12 scroll-mt-24 border-t border-border pt-10">
+              <div className="max-w-3xl">
+                <h3 className="font-display text-3xl text-primary md:text-4xl">HOA Integrity &amp; Risk Oversight Program</h3>
+                <p className="mt-5 text-lg leading-relaxed text-primary">Protecting association assets. Strengthening accountability. Building homeowner trust.</p>
+                <p className="mt-5 leading-relaxed text-muted-foreground">Independent advisory review of financial safeguards and documented internal controls, vendor credentials and contract oversight, board reporting and transparency, conflict-of-interest policies, and risk-rated corrective action planning.</p>
+                <p className="mt-4 leading-relaxed text-muted-foreground">Optional quarterly advisory follow-up.</p>
+                <p className="mt-6 border-l-2 border-accent-gold pl-4 text-sm leading-relaxed text-muted-foreground">Not CPA audits, accounting, legal advice, investigations, funds management or licensed association management.</p>
+                <p className="mt-4 text-sm text-muted-foreground">Coverage and licensing confirmation pending.</p>
+                <Button asChild className="mt-6 bg-primary text-primary-foreground hover:bg-primary/90">
+                  <a href="#contact" onClick={() => setAdvisoryType("hoa-integrity-risk-oversight")}>Request a Consultation <ArrowRight className="ml-2 h-4 w-4" /></a>
+                </Button>
+              </div>
             </div>
           </div>
         </section>
@@ -415,6 +440,7 @@ const Index = () => {
                       <option value="hoa-board">HOA &amp; Board Advisory</option>
                       <option value="vendor-contract">Vendor Contract Oversight</option>
                       <option value="risk-assessment">Property Risk Assessment</option>
+                      <option value="hoa-integrity-risk-oversight">HOA Integrity &amp; Risk Oversight Program</option>
                     </select>
                   </div>
                   <div>
