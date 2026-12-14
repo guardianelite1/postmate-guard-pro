@@ -1,7 +1,5 @@
 # Roadmap
 
-- [x] Add draft-only HOA Integrity & Risk Oversight service card, anchored details, navigation, and existing consultation selection; verify without sending real inquiries or publishing
-
 - [x] Redesign the Guardian Elite homepage while preserving all existing functionality
 - [x] Use the uploaded official transparent logo unchanged across the header, homepage, and footer
 - [x] Verify navigation, social links, form behavior, responsive layouts, images, and console health
