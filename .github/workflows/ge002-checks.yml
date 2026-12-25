@@ -1,0 +1,31 @@
+name: GE-002 isolated verification
+on:
+  push:
+    branches: [ge-002-integration]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked application
+        run: npm ci --no-audit --no-fund
+      - name: Build full application
+        run: npm run build
+      - name: Unit tests
+        run: npm test
+      - name: Browser integration checks
+        if: ${{ !cancelled() && hashFiles('qa/ge002.cjs') != '' }}
+        run: |
+          set -e
+          npm install --prefix "$RUNNER_TEMP/geqa" --no-audit --no-fund playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/geqa/node_modules"
+          "$RUNNER_TEMP/geqa/node_modules/.bin/playwright" install chromium
+          node qa/ge002.cjs
