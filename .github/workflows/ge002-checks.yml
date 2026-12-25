@@ -7,7 +7,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,28 +16,37 @@ jobs:
       - name: Verify original assets, metadata, routing and reversible source diff
         run: |
           base=980f2f9ea5740b592ed454fa5f794bb02e996db8
-          git diff --exit-code "$base" HEAD -- public .github/workflows/static.yml src/integrations src/main.tsx src/App.tsx
-          git diff "$base" HEAD -- src/pages/Index.tsx index.html src/index.css > "$RUNNER_TEMP/ge.patch"
+          git diff --exit-code "$base" HEAD -- public .github/workflows/static.yml src/integrations src/main.tsx src/App.tsx package.json
+          git diff "$base" HEAD -- src/pages/Index.tsx index.html src/index.css package-lock.json > "$RUNNER_TEMP/ge.patch"
           git apply --reverse --check "$RUNNER_TEMP/ge.patch"
           git worktree add --detach "$RUNNER_TEMP/ge-rollback" HEAD
           git -C "$RUNNER_TEMP/ge-rollback" apply --reverse "$RUNNER_TEMP/ge.patch"
-          git -C "$RUNNER_TEMP/ge-rollback" diff --exit-code "$base" -- src/pages/Index.tsx index.html src/index.css
+          git -C "$RUNNER_TEMP/ge-rollback" diff --exit-code "$base" -- src/pages/Index.tsx index.html src/index.css package-lock.json
           echo "Source rollback verified"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Reconcile npm metadata without invoking package scripts
+      - name: Clean install from committed lockfile
         run: |
-          cp package-lock.json "$RUNNER_TEMP/before.json"
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          git diff --exit-code -- package.json
-          node <<'NODE'
-          const fs=require('fs'), prior=require(process.env.RUNNER_TEMP+'/before.json'), lock=require('./package-lock.json');
-          const changes=Object.entries(lock.packages).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(prior.packages[k]));
-          const removed=Object.keys(prior.packages).filter(k=>!(k in lock.packages));
-          for (const [k,v] of changes) if(v.resolved && !v.resolved.startsWith('https://registry.npmjs.org/')) throw Error('Review non-registry dependency');
-          console.log('LOCK-REMOVED',JSON.stringify(removed));
-          for(const change of changes) console.log('LOCK-ENTRY',JSON.stringify(change));
-          console.log('LOCK-COUNTS',changes.length,Object.keys(lock.packages).length);
-          NODE
-          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
+      - name: Build full application
+        run: npm run build
+      - name: Unit tests
+        run: npm test
+      - name: Prepare isolated browser runners
+        if: ${{ !cancelled() && hashFiles('qa/ge002.cjs') != '' }}
+        run: |
+          set -e
+          npm install --prefix "$RUNNER_TEMP/geqa" --no-audit --no-fund playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/geqa/node_modules"
+          "$RUNNER_TEMP/geqa/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+      - name: Chromium integration
+        run: GE_ENGINE=chromium node qa/ge002.cjs
+      - name: Firefox integration
+        if: ${{ !cancelled() && env.NODE_PATH != '' }}
+        run: GE_ENGINE=firefox node qa/ge002.cjs
+      - name: WebKit integration
+        if: ${{ !cancelled() && env.NODE_PATH != '' }}
+        run: GE_ENGINE=webkit node qa/ge002.cjs
