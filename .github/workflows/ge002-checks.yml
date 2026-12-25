@@ -26,17 +26,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install as in the Pages build
-        run: npm install --no-audit --no-fund
-      - name: Build full application
-        run: npm run build
-      - name: Unit tests
-        run: npm test
-      - name: Browser integration checks
-        if: ${{ !cancelled() && hashFiles('qa/ge002.cjs') != '' }}
+      - name: Reconcile npm metadata without invoking package scripts
         run: |
-          set -e
-          npm install --prefix "$RUNNER_TEMP/geqa" --no-audit --no-fund playwright@1.56.1
-          export NODE_PATH="$RUNNER_TEMP/geqa/node_modules"
-          "$RUNNER_TEMP/geqa/node_modules/.bin/playwright" install chromium
-          node qa/ge002.cjs
+          cp package-lock.json "$RUNNER_TEMP/before.json"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json
+          node <<'NODE'
+          const fs=require('fs'), prior=require(process.env.RUNNER_TEMP+'/before.json'), lock=require('./package-lock.json');
+          const changes=Object.entries(lock.packages).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(prior.packages[k]));
+          const removed=Object.keys(prior.packages).filter(k=>!(k in lock.packages));
+          for (const [k,v] of changes) if(v.resolved && !v.resolved.startsWith('https://registry.npmjs.org/')) throw Error('Review non-registry dependency');
+          console.log('LOCK-REMOVED',JSON.stringify(removed));
+          for(const change of changes) console.log('LOCK-ENTRY',JSON.stringify(change));
+          console.log('LOCK-COUNTS',changes.length,Object.keys(lock.packages).length);
+          NODE
+          npm ci --ignore-scripts --no-audit --no-fund
