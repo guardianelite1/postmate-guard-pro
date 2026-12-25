@@ -130,3 +130,24 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* GE-002 */
+@media (min-width:1024px) { .ge-menu {display:none !important} }
+#ge-panel { max-height: calc(100dvh - 5rem); overflow-y:auto }
+@media (max-width:1023px) {
+  #home.hero-section {min-height:auto; padding-top:clamp(6rem,14svh,9rem)}
+  #home .container {padding-block:1.5rem 2rem}
+  #home .container img {max-width:11rem}
+}
+.section-label,.ge-eyebrow {font-size:1rem;font-weight:700;color:hsl(var(--primary))}
+#approach .section-label,.ge-eyebrow {background:hsl(var(--primary));color:hsl(var(--accent-gold));width:fit-content;padding:.25rem .5rem}
+.form-control {font-size:1rem}
+.ge-policy {display:block; text-decoration:underline; text-underline-offset:3px; padding:10px 0; font-weight:600}
+#ge-privacy {margin:auto; width:min(42rem,94vw); max-height:85dvh; overflow:auto; padding:1.5rem; color:hsl(var(--foreground)); background:hsl(var(--background)); border-radius:var(--radius)}
+#ge-privacy::backdrop {background:hsl(var(--primary)/.75)}
+#ge-privacy h2 {font: bold 2rem Georgia,serif}
+#ge-privacy h3 {font-weight:700;margin:1rem 0 .3rem}
+#ge-privacy .ge-policy {position:sticky; top:0; margin-left:auto; padding:10px; background:hsl(var(--primary)); color:hsl(var(--primary-foreground))}
+#contact,footer,main {overflow-wrap:anywhere}
+#contact button[type=submit],#home a,main a[href="#contact"] {white-space:normal; height:auto; min-height:44px; text-align:center; padding:.65rem 1rem}
+#contact .form-control {min-width:0}
