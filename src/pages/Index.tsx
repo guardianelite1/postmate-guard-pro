@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
   Building2,
@@ -12,7 +12,6 @@ import {
   Menu,
   Phone,
   SearchCheck,
-  Share2,
   ShieldCheck,
   UsersRound,
   X,
@@ -29,8 +28,8 @@ const navigation = [
   { label: "Home", href: "#home" },
   { label: "About", href: "#about" },
   { label: "Services", href: "#services" },
-  { label: "Industries", href: "#industries" },
   { label: "Our Approach", href: "#approach" },
+  { label: "Industries", href: "#industries" },
   { label: "Contact", href: "#contact" },
 ];
 
@@ -95,40 +94,33 @@ const SocialLinks = ({ compact = false }: { compact?: boolean }) => (
   </div>
 );
 
-const FloatingSocial = () => {
-  const [open, setOpen] = useState(false);
+// Policy copy stays outside this public repository. Require explicit opt-in and valid section pairs.
+const privacySections: [string, string][] = (() => {
+  if (import.meta.env.VITE_GE_PRIVACY !== "approved") return [];
+  try {
+    const data = JSON.parse(import.meta.env.VITE_GE_POLICY_SECTIONS || "[]");
+    return Array.isArray(data) && data.every(row => Array.isArray(row) && row.length === 2 &&
+      row.every(value => typeof value === "string" && value.trim())) ? data : [];
+  } catch {
+    return [];
+  }
+})();
 
-  return (
-    <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
-      {socialLinks.map(({ icon: Icon, label, href }) => (
-        <a
-          key={label}
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={label}
-          className={`inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-primary shadow-[var(--shadow-card)] transition-all duration-300 ease-out hover:border-accent-gold hover:text-accent-gold ${open ? "translate-y-0 scale-100 opacity-100" : "pointer-events-none translate-y-1 scale-95 opacity-0"}`}
-        >
-          <Icon className="h-5 w-5" strokeWidth={1.5} />
-        </a>
-      ))}
-      <Button
-        type="button"
-        size="icon"
-        onClick={() => setOpen((current) => !current)}
-        aria-label={open ? "Close social links" : "Follow Guardian Elite"}
-        aria-expanded={open}
-        className="h-11 w-11 rounded-full border border-accent-gold/40 bg-primary text-accent-gold shadow-[var(--shadow-elegant)] hover:border-accent-gold hover:bg-primary"
-      >
-        {open ? <X className="h-5 w-5" /> : <Share2 className="h-5 w-5" strokeWidth={1.5} />}
-      </Button>
-    </div>
-  );
-};
+const PrivacyLink = () => privacySections.length > 0 ? (
+  <button className="ge-policy" type="button" onClick={() => (document.getElementById("ge-privacy") as HTMLDialogElement).showModal()}>Privacy Policy</button>
+) : null;
 
 const Index = () => {
   const [advisoryType, setAdvisoryType] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const pending = useRef(false);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const close = () => setMobileMenuOpen(false);
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -148,6 +140,8 @@ const Index = () => {
       successMessage = "Thank you! A senior risk advisor will contact you to schedule your property assessment.";
     }
 
+    if (pending.current) return;
+    pending.current = true;
     try {
       const response = await fetch(
         "https://ewcwhhwdnfvowfozkrkc.supabase.co/functions/v1/smart-api",
@@ -170,17 +164,24 @@ const Index = () => {
       console.error("Form submission error:", error);
       toast({
         title: "Something went wrong",
-        description: `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
+        description: "Your request was not confirmed. Check your connection or contact us directly.",
         variant: "destructive",
       });
+    } finally {
+      pending.current = false;
     }
   };
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-background">
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-primary-foreground/10 bg-primary/95 text-primary-foreground backdrop-blur-md">
+      <header onKeyDown={e => {
+        if (e.key === "Escape" && mobileMenuOpen) {
+          setMobileMenuOpen(false);
+          document.getElementById("ge-toggle")?.focus();
+        }
+      }} className="fixed inset-x-0 top-0 z-50 border-b border-primary-foreground/10 bg-primary/95 text-primary-foreground backdrop-blur-md">
         <nav className="container mx-auto flex h-20 items-center justify-between px-4" aria-label="Main navigation">
-          <a href="#home" className="shrink-0" aria-label="Guardian Elite home">
+          <a href="#home" onClick={() => setMobileMenuOpen(false)} className="shrink-0" aria-label="Guardian Elite home">
             <img src={logoUrl} alt="Guardian Elite Risk & Advisory Services" width={1710} height={920} className="h-14 w-auto object-contain md:h-16" />
           </a>
 
@@ -195,7 +196,7 @@ const Index = () => {
           <div className="hidden items-center gap-3 md:flex">
             <SocialLinks compact />
             <Button asChild size="sm" className="bg-accent-gold text-accent-gold-foreground hover:bg-accent-gold/90">
-              <a href="#contact">Request a Consultation</a>
+              <a href="#contact" onClick={() => setMobileMenuOpen(false)}>Request a Consultation</a>
             </Button>
           </div>
 
@@ -203,9 +204,9 @@ const Index = () => {
             type="button"
             variant="ghost"
             size="icon"
-            className="text-primary-foreground hover:bg-primary-foreground/10 hover:text-accent-gold md:hidden"
+            className="text-primary-foreground hover:bg-primary-foreground/10 hover:text-accent-gold ge-menu"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileMenuOpen}
+            id="ge-toggle" aria-expanded={mobileMenuOpen} aria-controls={mobileMenuOpen ? "ge-panel" : undefined}
             onClick={() => setMobileMenuOpen((current) => !current)}
           >
             {mobileMenuOpen ? <X /> : <Menu />}
@@ -213,7 +214,7 @@ const Index = () => {
         </nav>
 
         {mobileMenuOpen && (
-          <div className="border-t border-primary-foreground/10 bg-primary px-4 pb-6 pt-3 md:hidden">
+          <div id="ge-panel" className="border-t border-primary-foreground/10 bg-primary px-4 pb-6 pt-3 ge-menu">
             <div className="container mx-auto flex flex-col">
               {navigation.map((item) => (
                 <a key={item.label} href={item.href} onClick={() => setMobileMenuOpen(false)} className="border-b border-primary-foreground/10 py-3 text-primary-foreground/80">
@@ -238,7 +239,7 @@ const Index = () => {
           <div className="container relative mx-auto px-4 pb-8 pt-8 md:pb-10 md:pt-10">
             <div className="max-w-4xl">
               <img src={logoUrl} alt="Guardian Elite Risk & Advisory Services" width={1710} height={920} className="mb-5 hidden h-auto w-72 object-contain sm:block" />
-              <p className="mb-3 text-sm font-semibold uppercase text-accent-gold">Security Consulting &amp; Risk Management</p>
+              <p className="ge-eyebrow mb-3 text-sm font-semibold uppercase text-accent-gold">Security Consulting &amp; Risk Management</p>
               <h1 className="max-w-4xl font-display text-4xl font-semibold leading-[1.02] sm:text-5xl md:text-5xl lg:text-6xl">
                 Identify Vulnerabilities.<br />Understand Your Risks.<br />Make Informed Security Decisions.
               </h1>
@@ -394,33 +395,38 @@ const Index = () => {
             <Card className="border-border shadow-[var(--shadow-elegant)]">
               <CardContent className="p-6 md:p-9">
                 <form className="space-y-5" onSubmit={handleSubmit}>
+                  <p>* Required fields</p>
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div>
-                      <label htmlFor="name" className="mb-2 block text-sm font-medium">Full Name</label>
+                      <label htmlFor="name" className="mb-2 block text-sm font-medium">Full Name *</label>
                       <input id="name" required name="name" autoComplete="name" className="form-control" />
                     </div>
                     <div>
-                      <label htmlFor="company" className="mb-2 block text-sm font-medium">Company / Organization</label>
+                      <label htmlFor="company" className="mb-2 block text-sm font-medium">Company / Organization (optional)</label>
                       <input id="company" name="company" autoComplete="organization" className="form-control" />
                     </div>
                   </div>
                   <div>
-                    <label htmlFor="email" className="mb-2 block text-sm font-medium">Email</label>
+                    <label htmlFor="email" className="mb-2 block text-sm font-medium">Email *</label>
                     <input id="email" type="email" required name="email" autoComplete="email" className="form-control" />
                   </div>
                   <div>
-                    <label htmlFor="advisoryType" className="mb-2 block text-sm font-medium">What type of advisory do you need?</label>
+                    <label htmlFor="advisoryType" className="mb-2 block text-sm font-medium">What type of advisory do you need? *</label>
                     <select id="advisoryType" required value={advisoryType} onChange={(e) => setAdvisoryType(e.target.value)} className="form-control">
                       <option value="" disabled>Select an option</option>
                       <option value="hoa-board">HOA &amp; Board Advisory</option>
                       <option value="vendor-contract">Vendor Contract Oversight</option>
-                      <option value="risk-assessment">Property Risk Assessment</option>
+                      <option value="risk-assessment">Security Risk Assessment</option>
+                      <option value="physical-security">Physical Security Consulting</option>
+                      <option value="general-inquiry">General Inquiry / Not Sure</option>
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="message" className="mb-2 block text-sm font-medium">How can we help?</label>
-                    <textarea id="message" rows={5} required name="message" className="form-control h-auto py-3" />
+                    <label htmlFor="message" className="mb-2 block text-sm font-medium">How can we help? *</label>
+                    <p id="ge-warning" className="mb-2 text-sm">Please omit passwords, access codes and sensitive security details.</p>
+                    <textarea aria-describedby="ge-warning" id="message" rows={5} required name="message" className="form-control h-auto py-3" />
                   </div>
+                  <PrivacyLink />
                   <Button type="submit" size="lg" className="w-full bg-primary text-primary-foreground hover:bg-primary/90">Request a Consultation</Button>
                 </form>
               </CardContent>
@@ -428,8 +434,17 @@ const Index = () => {
           </div>
         </section>
       </main>
+      {privacySections.length > 0 && (
+        <dialog id="ge-privacy" aria-labelledby="ge-policy-title">
+          <button type="button" className="ge-policy" onClick={e => e.currentTarget.closest("dialog")?.close()}>Close</button>
+          <h2 id="ge-policy-title">Website privacy policy</h2>
+          {privacySections.map(([heading, body]) => (
+            <section key={heading}><h3>{heading}</h3><p>{body}</p></section>
+          ))}
+        </dialog>
+      )}
 
-      <FloatingSocial />
+
 
       <footer className="border-t border-primary-foreground/10 bg-primary text-primary-foreground">
         <div className="container mx-auto grid gap-10 px-4 py-14 md:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_0.9fr_1fr]">
@@ -438,6 +453,7 @@ const Index = () => {
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-primary-foreground/65">Security Consulting &amp; Risk Management for organizations, properties, communities, and decision-makers.</p>
           </div>
           <div>
+            <PrivacyLink />
             <h3 className="text-sm font-semibold text-accent-gold">Navigation</h3>
             <div className="mt-4 flex flex-col gap-3">
               {navigation.slice(1).map((item) => <a key={item.label} href={item.href} className="text-sm text-primary-foreground/65 transition-colors hover:text-accent-gold">{item.label}</a>)}
@@ -463,7 +479,7 @@ const Index = () => {
           <p className="mx-auto max-w-4xl text-center text-xs leading-relaxed text-primary-foreground/45">
             <strong>Notice:</strong> Guardian Elite operates strictly as an independent management and administrative consultancy. We provide unbiased risk assessments, structural design reviews, and vendor performance audits. Guardian Elite does not provide direct physical guard placement, active patrols, or protective law enforcement services.
           </p>
-          <p className="mt-5 text-center text-xs text-primary-foreground/45">© {new Date().getFullYear()} Guardian Elite Security Services. All rights reserved.</p>
+          <p className="mt-5 text-center text-xs text-primary-foreground/45">© {new Date().getFullYear()} Guardian Elite Security Services LLC. All rights reserved.</p>
         </div>
       </footer>
     </div>
